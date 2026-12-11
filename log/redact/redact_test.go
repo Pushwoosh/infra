@@ -159,3 +159,17 @@ func TestAuthLookalikesSurvive(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionKey(t *testing.T) {
+	got := render(t, struct {
+		SessionKey string
+		SessionTTL time.Duration
+	}{SessionKey: "short-key", SessionTTL: time.Minute})
+
+	if strings.Contains(got, "short-key") {
+		t.Errorf("session key leaked: %s", got)
+	}
+	if !strings.Contains(got, `"SessionTTL":60000000000`) {
+		t.Errorf("expected SessionTTL to survive: %s", got)
+	}
+}

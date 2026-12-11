@@ -28,7 +28,7 @@ const (
 var (
 	secretKeyParts = []string{
 		"password", "passwd", "passphrase", "secret", "token", "apikey", "accesskey",
-		"privatekey", "signingkey", "salt", "cookie", "bearer",
+		"privatekey", "signingkey", "sessionkey", "salt", "cookie", "bearer",
 	}
 
 	// Matched whole: as substrings they would also hit keys like author or oauthprovider.
