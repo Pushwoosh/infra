@@ -42,7 +42,7 @@ wg.Wait()
 - [HTTP](http) - http server helpers
 - [gRPC](grpc/grpcserver) - gRPC server utilities for creating gRPC servers and gRPC gateways
   - [gRPC middlewares](grpc/grpcserver/middleware) - set of standard middlewares
-- [Info](infoserver) - server info endpoint. provides endpoints for k8s liveness and readiness probes, pprof, build info 
+- [Info](infoserver) - server info endpoint. provides endpoints for k8s liveness and readiness probes, pprof, build info; services can add their own via `Handle` 
 
 ## Other
 - [GRPC Client](grpc/grpcclient) - has same interface as database and broker libraries

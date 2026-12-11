@@ -23,6 +23,7 @@ type Info struct {
 
 	mu  sync.Mutex
 	srv *http.Server
+	mux *http.ServeMux
 
 	bp BuildParams
 }
@@ -45,18 +46,23 @@ func NewInfo(
 	op *infraoperator.Operator,
 	bp BuildParams,
 ) *Info {
-	return &Info{
+	s := &Info{
 		cfg: cfg,
 		op:  op,
 
 		bp: bp,
 	}
+	s.mux = s.defaultMux()
+
+	return s
 }
 
-// Start starts listening info http server
-func (s *Info) Start(_ context.Context) error {
-	infralog.Info("Starting Info http server")
+// Handle registers an extra handler on the info server; a pattern taken by a built-in endpoint panics.
+func (s *Info) Handle(pattern string, handler http.Handler) {
+	s.mux.Handle(pattern, handler)
+}
 
+func (s *Info) defaultMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", s.HealthzHandler())
 	mux.Handle("/readyz", s.ReadyzHandler())
@@ -70,9 +76,16 @@ func (s *Info) Start(_ context.Context) error {
 	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 
+	return mux
+}
+
+// Start starts listening info http server
+func (s *Info) Start(_ context.Context) error {
+	infralog.Info("Starting Info http server")
+
 	s.srv = &http.Server{
 		Addr:    s.cfg.Listen,
-		Handler: mux,
+		Handler: s.mux,
 	}
 
 	go func() {
