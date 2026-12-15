@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"fmt"
 	"math/big"
 	"os"
 	"strings"
@@ -44,6 +45,24 @@ func secured(t *testing.T) *ConnectionConfig {
 		Address: "a:9094, b:9094,", StartOffset: StartOffsetFirst,
 		TLS:  TLSConfig{Enabled: true, CAPEM: testCAPEM(t)},
 		SASL: SASLConfig{Mechanism: SASLMechanismScramSHA512, Username: "svc", Password: "pw"},
+	}
+}
+
+func TestSASLPasswordNeverFormatted(t *testing.T) {
+	c := secured(t)
+	c.SASL.Password = "s3cr3t-value"
+
+	for _, out := range []string{
+		fmt.Sprintf("%v", c), fmt.Sprintf("%+v", c), fmt.Sprintf("%#v", c),
+		fmt.Sprintf("%v", *c), fmt.Sprintf("%+v", c.SASL), fmt.Sprintf("%#v", c.SASL), fmt.Sprint(c.SASL),
+	} {
+		if strings.Contains(out, "s3cr3t-value") {
+			t.Errorf("password leaked: %s", out)
+		}
+
+		if !strings.Contains(out, "<redacted>") {
+			t.Errorf("no redaction marker in %s", out)
+		}
 	}
 }
 

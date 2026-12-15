@@ -1,6 +1,7 @@
 package infrakafka
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/pkg/errors"
@@ -35,6 +36,24 @@ type SASLConfig struct {
 	Mechanism string `mapstructure:"mechanism"`
 	Username  string `mapstructure:"username"`
 	Password  string `mapstructure:"password"`
+}
+
+// String keeps the password out of %v/%+v, including when the whole ConnectionConfig is logged.
+func (s SASLConfig) String() string {
+	return fmt.Sprintf("{Mechanism:%s Username:%s Password:%s}", s.Mechanism, s.Username, redacted(s.Password))
+}
+
+// GoString does the same for %#v.
+func (s SASLConfig) GoString() string {
+	return fmt.Sprintf("infrakafka.SASLConfig{Mechanism:%q, Username:%q, Password:%q}", s.Mechanism, s.Username, redacted(s.Password))
+}
+
+func redacted(secret string) string {
+	if secret == "" {
+		return ""
+	}
+
+	return "<redacted>"
 }
 
 const (
