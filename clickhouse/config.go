@@ -27,6 +27,16 @@ type ConnectionConfig struct {
 
 	// Connection idle time. Connections that idle more than that period will be closed
 	MaxConnectionIdleTime time.Duration `mapstructure:"max_connection_idle_time"`
+
+	// TLS to the server (native secure port, usually 9440)
+	TLS TLSConfig `mapstructure:"tls"`
+}
+
+// TLSConfig turns TLS on for the connection. CAPEM is the PEM bundle of the CAs to trust; empty means the system
+// pool. Hostname verification is always on, so the server certificate must name the address dialled.
+type TLSConfig struct {
+	Enabled bool   `mapstructure:"enabled"`
+	CAPEM   string `mapstructure:"ca_pem"`
 }
 
 type Credentials struct {
@@ -71,6 +81,14 @@ func (c *ConnectionConfig) Validate() error {
 
 	if err := c.Credentials.Validate(); err != nil {
 		return errors.Wrap(err, "credentials")
+	}
+
+	if c.TLS.CAPEM != "" && !c.TLS.Enabled {
+		return errors.New("tls.ca_pem is set but tls.enabled is false")
+	}
+
+	if _, err := c.tlsConfig(); err != nil {
+		return err
 	}
 
 	return nil

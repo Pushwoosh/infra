@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	_ "github.com/ClickHouse/clickhouse-go/v2"
+	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/dlmiddlecote/sqlstats"
 	"github.com/pkg/errors"
 	"github.com/prometheus/client_golang/prometheus"
@@ -30,10 +30,9 @@ func NewContainer() *Container {
 
 // Connect creates a new named clickhouse connection
 func (cont *Container) Connect(name string, cfg *ConnectionConfig) error {
-	dsn := cfg.GetConnectionDSN()
-	conn, err := sql.Open("clickhouse", dsn)
+	conn, err := open(cfg)
 	if err != nil {
-		return errors.Wrapf(err, "sql.Open")
+		return err
 	}
 
 	err = conn.Ping()
@@ -75,6 +74,29 @@ func (cont *Container) Connect(name string, cfg *ConnectionConfig) error {
 	cont.collectors[name] = collector
 
 	return nil
+}
+
+// open keeps the plain path exactly as before (sql.Open with the DSN); with TLS on the DSN is parsed into options
+// so a custom CA pool can be set, which the DSN cannot carry.
+func open(cfg *ConnectionConfig) (*sql.DB, error) {
+	tlsCfg, err := cfg.tlsConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	if tlsCfg == nil {
+		conn, err := sql.Open("clickhouse", cfg.GetConnectionDSN())
+		return conn, errors.Wrapf(err, "sql.Open")
+	}
+
+	opts, err := clickhouse.ParseDSN(cfg.GetConnectionDSN())
+	if err != nil {
+		return nil, errors.Wrap(err, "clickhouse.ParseDSN")
+	}
+
+	opts.TLS = tlsCfg
+
+	return clickhouse.OpenDB(opts), nil
 }
 
 // Get gets connection from a container
