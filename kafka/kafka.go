@@ -76,13 +76,21 @@ func (cont *Container) CreateProducer(connectionName string, opts ...ProducerOpt
 		return nil, errors.Errorf("invalid connection name: \"%s\"", connectionName)
 	}
 
+	transport, err := kafkaConfig.transport()
+	if err != nil {
+		return nil, errors.Wrapf(err, "connection \"%s\"", connectionName)
+	}
+
 	w := &kafka.Writer{
-		Addr:                   kafka.TCP(kafkaConfig.Address),
+		Addr:                   kafka.TCP(kafkaConfig.Brokers()...),
 		AllowAutoTopicCreation: true,
 		Async:                  true,
 		MaxAttempts:            1000,
 		Logger:                 kafka.LoggerFunc(getLogFunc()),
 		ErrorLogger:            kafka.LoggerFunc(getLogErrorFunc()),
+	}
+	if transport != nil {
+		w.Transport = transport
 	}
 
 	for _, opt := range opts {
@@ -150,8 +158,14 @@ func (cont *Container) CreateConsumer(
 		offset = kafka.LastOffset
 	}
 
+	dialer, err := kafkaConfig.dialer()
+	if err != nil {
+		return nil, errors.Wrapf(err, "connection \"%s\"", connectionName)
+	}
+
 	cfg := kafka.ReaderConfig{
-		Brokers:        []string{kafkaConfig.Address},
+		Brokers:        kafkaConfig.Brokers(),
+		Dialer:         dialer,
 		GroupID:        consumerGroup,
 		GroupTopics:    topics,
 		QueueCapacity:  0,
