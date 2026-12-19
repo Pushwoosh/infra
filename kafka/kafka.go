@@ -158,7 +158,7 @@ func (cont *Container) CreateConsumer(
 		offset = kafka.LastOffset
 	}
 
-	dialer, err := kafkaConfig.dialer()
+	dialer, err := kafkaConfig.Dialer()
 	if err != nil {
 		return nil, errors.Wrapf(err, "connection \"%s\"", connectionName)
 	}
