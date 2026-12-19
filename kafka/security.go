@@ -70,8 +70,9 @@ func (c *ConnectionConfig) transport() (*kafka.Transport, error) {
 	return &kafka.Transport{TLS: tlsCfg, SASL: mech}, nil
 }
 
-// dialer mirrors kafka.DefaultDialer and is nil without TLS and SASL, keeping readers on the default one.
-func (c *ConnectionConfig) dialer() (*kafka.Dialer, error) {
+// Dialer is the dialer for readers built outside the Container: it mirrors kafka.DefaultDialer and is nil
+// without TLS and SASL, which kafka.ReaderConfig treats as the default one.
+func (c *ConnectionConfig) Dialer() (*kafka.Dialer, error) {
 	tlsCfg, err := c.tlsConfig()
 	if err != nil {
 		return nil, err

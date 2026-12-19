@@ -137,6 +137,29 @@ func TestSecuredConnectionWiresTLSAndSCRAM(t *testing.T) {
 	}
 }
 
+// Readers built by hand (customer-journey dispatchers) take the dialer straight from the config.
+func TestDialerForHandBuiltReaders(t *testing.T) {
+	plain := &ConnectionConfig{Address: "127.0.0.1:9092"}
+	if d, err := plain.Dialer(); err != nil || d != nil {
+		t.Errorf("plain Dialer() = %+v, %v; expected nil, nil", d, err)
+	}
+
+	d, err := secured(t).Dialer()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if d == nil || d.TLS == nil || d.TLS.RootCAs == nil || d.SASLMechanism == nil || d.SASLMechanism.Name() != "SCRAM-SHA-512" {
+		t.Fatalf("secured Dialer() = %+v, expected TLS with the CA pool and SCRAM-SHA-512", d)
+	}
+
+	bad := secured(t)
+	bad.TLS.CAPEM = "not a pem"
+	if _, err := bad.Dialer(); err == nil {
+		t.Error("Dialer() with a broken CA returned no error")
+	}
+}
+
 func TestValidateSecurity(t *testing.T) {
 	cases := map[string]func(c *ConnectionConfig){
 		"sasl without tls":          func(c *ConnectionConfig) { c.TLS = TLSConfig{} },
