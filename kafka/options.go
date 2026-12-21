@@ -112,3 +112,9 @@ func WithConsumerMaxAttempts(n int) ConsumerOption {
 func WithQueueCapacity(n int) ConsumerOption {
 	return func(c *kafka.ReaderConfig) { c.QueueCapacity = n }
 }
+
+// WithRetentionTime sets how long the broker keeps the group's committed offsets. Left out, the field stays zero and
+// the broker's own offsets.retention.minutes applies.
+func WithRetentionTime(d time.Duration) ConsumerOption {
+	return func(c *kafka.ReaderConfig) { c.RetentionTime = d }
+}

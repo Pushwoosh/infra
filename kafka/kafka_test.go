@@ -176,6 +176,34 @@ func TestConsumerCommitInterval(t *testing.T) {
 	}
 }
 
+// A consumer that passes no retention option must keep leaving it to the broker.
+func TestConsumerRetentionTime(t *testing.T) {
+	cont := container(t)
+
+	def, err := cont.CreateConsumer("test", "grp", []string{"topic"})
+	if err != nil {
+		t.Fatalf("CreateConsumer: %v", err)
+	}
+
+	if got := def.Config().RetentionTime; got != 0 {
+		t.Errorf("default RetentionTime = %v, expected 0 (broker default)", got)
+	}
+
+	tuned, err := cont.CreateConsumer("test", "grp", []string{"topic"},
+		WithCommitInterval(200*time.Millisecond), WithRetentionTime(168*time.Hour))
+	if err != nil {
+		t.Fatalf("CreateConsumer: %v", err)
+	}
+
+	if got := tuned.Config().RetentionTime; got != 168*time.Hour {
+		t.Errorf("RetentionTime with WithRetentionTime = %v, expected 168h", got)
+	}
+
+	if got := tuned.Config().CommitInterval; got != 200*time.Millisecond {
+		t.Errorf("CommitInterval with WithCommitInterval = %v, expected 200ms", got)
+	}
+}
+
 func TestUnknownConnection(t *testing.T) {
 	if _, err := container(t).CreateOrderedProducer("nope"); err == nil {
 		t.Error("expected an error for an unknown connection name")
