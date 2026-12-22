@@ -46,6 +46,9 @@ func NewGateway(cfg *GrpcGatewayConfig, startupFunc GatewayStartupFunc, gwMuxOpt
 		grpcDialOptions = append(grpcDialOptions, grpc.WithDefaultCallOptions(grpc.MaxCallSendMsgSize(cfg.MaxCallSendMsgSizeMB*1024*1024)))
 	}
 
+	// Method override lets a form POST run as any method, past method-based rules in front of us.
+	gwMuxOptions = append([]runtime.ServeMuxOption{runtime.WithDisableHTTPMethodOverride()}, gwMuxOptions...)
+
 	return &Gateway{
 		cfg: cfg,
 
