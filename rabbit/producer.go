@@ -146,7 +146,8 @@ func (p *Producer) Close() error {
 		return nil
 	}
 
-	if err := p.producerAMQPConnection.Close(); err != nil {
+	// A connection the broker already dropped needs no closing.
+	if err := p.producerAMQPConnection.Close(); err != nil && !errors.Is(err, amqp.ErrClosed) {
 		return errors.Join(err, ErrClosingProducer)
 	}
 
