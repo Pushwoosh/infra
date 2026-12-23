@@ -38,8 +38,16 @@ func (cont *Container) Connect(name string, cfg *ConnectionConfig) error {
 		conn redis.UniversalClient
 	)
 
+	tlsCfg, err := cfg.tlsConfig()
+	if err != nil {
+		return errors.Wrap(err, "cannot create redis connection")
+	}
+
 	opts.ReadTimeout = cfg.GetReadTimeout()
 	opts.WriteTimeout = cfg.GetWriteTimeout()
+	opts.Username = cfg.Username
+	opts.Password = cfg.Password
+	opts.TLSConfig = tlsCfg
 
 	// cannot use redis.NewUniversalClient here because it determines whether
 	// client should be clustered or not by checking connection nodes count.
