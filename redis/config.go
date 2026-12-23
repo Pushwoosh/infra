@@ -1,6 +1,10 @@
 package infraredis
 
 import (
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/pkg/errors"
@@ -31,6 +35,46 @@ type ConnectionConfig struct {
 	// How long Connect keeps retrying a failed connection attempt before giving up.
 	// Default value using getter: 30s. Zero or negative value disables retries.
 	ConnectRetryTimeout *time.Duration `mapstructure:"connect_retry_timeout"`
+
+	// ACL user and password sent with AUTH. Both empty means no AUTH; a password alone logs in as the default user.
+	Username string `mapstructure:"username"`
+	Password string `mapstructure:"password"`
+
+	TLS TLSConfig `mapstructure:"tls"`
+}
+
+// TLSConfig turns TLS on for every node connection. ServerName is checked against the certificate instead of
+// the dialled address, because cluster redirects (MOVED, CLUSTER SLOTS) point at node IPs.
+type TLSConfig struct {
+	Enabled    bool   `mapstructure:"enabled"`
+	CAPEM      string `mapstructure:"ca_pem"`
+	ServerName string `mapstructure:"server_name"`
+}
+
+// String keeps the password out of %v and %+v.
+func (c ConnectionConfig) String() string {
+	type plain ConnectionConfig
+	p := plain(c)
+	p.Password = redacted(p.Password)
+
+	return fmt.Sprintf("%+v", p)
+}
+
+// GoString does the same for %#v.
+func (c ConnectionConfig) GoString() string {
+	type plain ConnectionConfig
+	p := plain(c)
+	p.Password = redacted(p.Password)
+
+	return "infraredis.ConnectionConfig" + strings.TrimPrefix(fmt.Sprintf("%#v", p), "infraredis.plain")
+}
+
+func redacted(secret string) string {
+	if secret == "" {
+		return ""
+	}
+
+	return "<redacted>"
 }
 
 func (c *ConnectionsConfig) Validate() error {
@@ -87,5 +131,42 @@ func (c *ConnectionConfig) Validate() error {
 		return errors.New("address is mandatory")
 	}
 
-	return nil
+	if c.Username != "" && c.Password == "" {
+		return errors.New("username is set but password is empty")
+	}
+
+	if !c.TLS.Enabled {
+		if c.TLS.CAPEM != "" || c.TLS.ServerName != "" {
+			return errors.New("tls.ca_pem/server_name are set but tls.enabled is false")
+		}
+
+		return nil
+	}
+
+	_, err := c.tlsConfig()
+
+	return err
+}
+
+// tlsConfig is nil with TLS off. With it on, ca_pem and server_name are mandatory, so Connect refuses them
+// missing even when the caller skipped Validate.
+func (c *ConnectionConfig) tlsConfig() (*tls.Config, error) {
+	if !c.TLS.Enabled {
+		return nil, nil
+	}
+
+	if c.TLS.CAPEM == "" {
+		return nil, errors.New("tls.ca_pem is mandatory with tls.enabled")
+	}
+
+	if c.TLS.ServerName == "" {
+		return nil, errors.New("tls.server_name is mandatory with tls.enabled")
+	}
+
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM([]byte(c.TLS.CAPEM)) {
+		return nil, errors.New("tls.ca_pem holds no PEM certificate")
+	}
+
+	return &tls.Config{RootCAs: pool, ServerName: c.TLS.ServerName, MinVersion: tls.VersionTLS12}, nil
 }
