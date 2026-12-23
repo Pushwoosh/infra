@@ -200,12 +200,10 @@ func (s *Signals) Shutdown() {
 
 	infralog.Info("StopAll")
 
-	if len(stopResults) > 0 {
-		for _, err := range stopResults {
-			infralog.Error("Shutdown error", zap.Error(err))
-		}
-		return
+	for _, err := range stopResults {
+		infralog.Error("Shutdown error", zap.Error(err))
 	}
 
+	// Exit even when some service failed to stop, otherwise the process hangs until SIGKILL.
 	s.done <- struct{}{}
 }
