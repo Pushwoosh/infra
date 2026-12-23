@@ -143,16 +143,13 @@ func (c *ConnectionConfig) Validate() error {
 		return nil
 	}
 
-	if c.TLS.ServerName == "" {
-		return errors.New("tls.server_name is mandatory with tls.enabled")
-	}
-
 	_, err := c.tlsConfig()
 
 	return err
 }
 
-// tlsConfig is nil with TLS off. With it on, ca_pem is mandatory: the servers are expected behind a private CA.
+// tlsConfig is nil with TLS off. With it on, ca_pem and server_name are mandatory, so Connect refuses them
+// missing even when the caller skipped Validate.
 func (c *ConnectionConfig) tlsConfig() (*tls.Config, error) {
 	if !c.TLS.Enabled {
 		return nil, nil
@@ -160,6 +157,10 @@ func (c *ConnectionConfig) tlsConfig() (*tls.Config, error) {
 
 	if c.TLS.CAPEM == "" {
 		return nil, errors.New("tls.ca_pem is mandatory with tls.enabled")
+	}
+
+	if c.TLS.ServerName == "" {
+		return nil, errors.New("tls.server_name is mandatory with tls.enabled")
 	}
 
 	pool := x509.NewCertPool()

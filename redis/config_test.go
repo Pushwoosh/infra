@@ -128,11 +128,19 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-func TestConnectRefusesBrokenCA(t *testing.T) {
-	c := secured(t)
-	c.TLS.CAPEM = "garbage"
+// Connect must refuse a broken TLS setup itself: callers are not obliged to run Validate first.
+func TestConnectRefusesBrokenTLS(t *testing.T) {
+	cases := map[string]func(c *ConnectionConfig){
+		"ca_pem":      func(c *ConnectionConfig) { c.TLS.CAPEM = "garbage" },
+		"server_name": func(c *ConnectionConfig) { c.TLS.ServerName = "" },
+	}
 
-	if err := NewContainer().Connect("bad", c); err == nil || !strings.Contains(err.Error(), "ca_pem") {
-		t.Fatalf("Connect() = %v, expected a ca_pem error", err)
+	for want, mutate := range cases {
+		c := secured(t)
+		mutate(c)
+
+		if err := NewContainer().Connect("bad", c); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Connect() = %v, expected a %s error", err, want)
+		}
 	}
 }
